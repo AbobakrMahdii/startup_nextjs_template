@@ -6,11 +6,12 @@ export const API_ENDPOINTS = {
     LOGIN: "/login",
     LOGOUT: "/logout",
     REFRESH: "/refresh",
+    VALIDATE: "/auth/validate", // Added validation endpoint
     FORGOT_PASSWORD: "/forgot-password",
     RESET_PASSWORD: "/reset-password",
   },
   USER: {
-    PROFILE: "/profile/index",
+    PROFILE: "/user/profile", // Updated to match actual API route
     UPDATE_PROFILE: "/profile/update",
   },
 };
@@ -81,7 +82,7 @@ export const COOKIE_SETTINGS = {
   PATH: "/",
   AUTH_MAX_AGE: 86400, // 1 day in seconds
   SECURE: true,
-  HTTP_ONLY: true,
+  HTTP_ONLY: false, // Changed to false so JavaScript can access the auth token
   SAME_SITE: "strict" as const,
 };
 

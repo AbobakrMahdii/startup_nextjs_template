@@ -54,15 +54,13 @@ export async function POST(request: NextRequest) {
     // Create a response with cookies
     const newResponse = NextResponse.json(responseObj);
 
-    // Encrypt user data before storing in cookie
-    let userDataStr = JSON.stringify(userData);
-    let accessTokenStr = JSON.stringify(accessToken);
+    // Only encrypt and store the access token - NOT user data for security
+    let accessTokenStr = accessToken; // Store as plain string since it's already a token
     if (isCryptoSupported()) {
-      userDataStr = await encrypt(userDataStr);
       accessTokenStr = await encrypt(accessTokenStr);
     }
 
-    // Set cookies (auth token and user data)
+    // Set only the auth token cookie - remove user data cookie for security
     newResponse.cookies.set({
       name: COOKIE_NAMES.AUTH_TOKEN,
       value: accessTokenStr,
@@ -73,14 +71,15 @@ export async function POST(request: NextRequest) {
       maxAge: COOKIE_SETTINGS.AUTH_MAX_AGE,
     });
 
+    // Remove any existing user data cookie for security
     newResponse.cookies.set({
       name: COOKIE_NAMES.USER_DATA,
-      value: userDataStr,
-      httpOnly: COOKIE_SETTINGS.HTTP_ONLY, // Accessible by JS
+      value: "",
+      httpOnly: false,
       path: COOKIE_SETTINGS.PATH,
       secure: COOKIE_SETTINGS.SECURE,
       sameSite: COOKIE_SETTINGS.SAME_SITE,
-      maxAge: COOKIE_SETTINGS.AUTH_MAX_AGE,
+      maxAge: 0, // Expire immediately
     });
 
     // Simulate a small delay to make it feel like a real API call (optional)

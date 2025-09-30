@@ -6,8 +6,8 @@ export {
   login as loginService,
   logout as logoutService,
   getAuthToken,
-  getUserData,
-} from "./services/authService";
+  fetchUserData as getUserData,
+} from "./services";
 
 // Export hook - now a single consolidated hook
 export { useAuth } from "./hooks/useAuth";

@@ -24,7 +24,14 @@
     "password": "Password",
     "forgotPassword": "Forgot password?",
     "noAccount": "Don't have an account?",
-    "signUp": "Sign up"
+    "signUp": "Sign up",
+    "enterCredentials": "Enter your credentials",
+    "signingIn": "Signing in...",
+    "loginFailed": "Login failed. Please check your credentials and try again.",
+    "logoutFailed": "Logout failed. Please try again.",
+    "authInitFailed": "Failed to retrieve authentication data",
+    "networkError": "Network connection error. Please check your internet connection.",
+    "validationFailed": "Please check your input and try again."
   },
   "dashboard": {
     "welcome": "Welcome to your dashboard",

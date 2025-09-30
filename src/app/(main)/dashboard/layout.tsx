@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { useAuth } from "@/features/auth";
 import { Button } from "@/components/common/Buttons";
 import { siteConfig } from "@/config/site";
+import { appRoutes } from "@/routes";
 
 export default function DashboardLayout({
   children,
@@ -19,18 +20,18 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { isLoading, logout } = useAuth();
 
-  // Navigation items with their paths and translations
+  // Navigation items using appRoutes constants instead of hardcoded paths
   const navItems = [
-    { href: "/dashboard", label: t("dashboard") },
-    { href: "/profile", label: t("profile") },
-    { href: "/settings", label: t("settings") },
+    { href: appRoutes.DASHBOARD.path, label: t("dashboard") },
+    { href: appRoutes.PROFILE.path, label: t("profile") },
+    { href: appRoutes.SETTINGS.path, label: t("settings") },
   ];
   return (
     <div className="min-h-screen flex flex-col">
       {/* Header/Navbar */}
       <header className="sticky top-0 z-10 border-b bg-background">
         <div className="container flex items-center justify-between h-16">
-          <Link href="/" className="text-xl font-bold">
+          <Link href={appRoutes.HOME.path} className="text-xl font-bold">
             {siteConfig.name}
           </Link>
 

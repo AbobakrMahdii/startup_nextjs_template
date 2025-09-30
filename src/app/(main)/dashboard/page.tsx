@@ -7,9 +7,10 @@ import { User } from "@/features/auth/types/auth";
 
 export default function Dashboard() {
   const t = useTranslations("dashboard");
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, isInitialized } = useAuth();
 
-  if (isLoading) {
+  // Show loading state until auth is initialized
+  if (!isInitialized || isLoading) {
     return (
       <div className="p-8">
         <div className="mb-4 flex justify-between items-center">

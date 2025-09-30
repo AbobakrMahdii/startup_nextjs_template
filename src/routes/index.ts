@@ -121,4 +121,33 @@ export const routeUtils = {
   getHomeUrl: (): string => {
     return appRoutes.HOME.path;
   },
+
+  /**
+   * Generate the dashboard URL
+   * @returns The full dashboard URL
+   */
+  getDashboardUrl: (): string => {
+    return appRoutes.DASHBOARD.path;
+  },
+
+  /**
+   * Check if a path is the dashboard path
+   * @param path The path to check
+   * @returns True if the path is the dashboard path
+   */
+  isDashboardPath: (path: string): boolean => {
+    return (
+      path === appRoutes.DASHBOARD.path ||
+      path.startsWith(`${appRoutes.DASHBOARD.path}/`)
+    );
+  },
+
+  /**
+   * Check if a path is a public path (doesn't require auth)
+   * @param path The path to check
+   * @returns True if the path is public
+   */
+  isPublicPath: (path: string): boolean => {
+    return !routeUtils.requiresAuth(path);
+  },
 };

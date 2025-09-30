@@ -25,10 +25,9 @@ export function middleware(request: NextRequest) {
     response.cookies.set(COOKIE_NAMES.LOCALE, locale);
   }
 
-  // Check authentication
+  // Check authentication - only check for auth token (we removed userData cookie for security)
   const authToken = request.cookies.get(COOKIE_NAMES.AUTH_TOKEN)?.value;
-  const userData = request.cookies.get(COOKIE_NAMES.USER_DATA)?.value;
-  const isAuthenticated = !!authToken && !!userData;
+  const isAuthenticated = !!authToken;
 
   // Handle auth redirects
   if (!isAuthenticated && routeUtils.requiresAuth(path)) {

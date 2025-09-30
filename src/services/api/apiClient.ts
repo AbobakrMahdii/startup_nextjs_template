@@ -38,7 +38,7 @@ const createAxiosInstance = (
         return Promise.reject(new Error("No internet connection"));
       }
 
-      // Add authorization token
+      // Add authorization token (will be overridden by manual headers if provided)
       const token = getCookie(COOKIE_NAMES.AUTH_TOKEN);
 
       if (token) {

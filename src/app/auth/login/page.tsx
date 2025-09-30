@@ -50,9 +50,15 @@ function LoginForm() {
 
     try {
       await login(formData);
-      router.replace(
-        callbackUrl ? decodeURIComponent(callbackUrl) : appRoutes.HOME.path
-      );
+
+      const targetUrl = callbackUrl
+        ? decodeURIComponent(callbackUrl)
+        : appRoutes.HOME.path;
+
+      // Add a delay to ensure cookie is set and middleware can read it
+      setTimeout(() => {
+        router.push(targetUrl); // Using push instead of replace
+      }, 200); // Increased delay to 200ms
     } catch (error) {
       console.error("Login submission error:", error);
     }

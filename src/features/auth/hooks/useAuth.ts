@@ -1,32 +1,35 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { setUser, logout as logoutAction } from "../store/authSlice";
+import { useTranslations } from "next-intl";
+import { setUser, setToken, logout as logoutAction } from "../store/authSlice";
 import {
-  getUserData,
+  getAuthToken,
+  fetchUserData,
   login as loginService,
   logout as logoutService,
-} from "../services/authService";
-import {
-  AuthOperation,
-  AuthResponse,
-  AuthStateHandlers,
-  LoginCredentials,
-} from "../types/auth";
+  initializeAuthCleanup,
+} from "../services";
+import { AuthOperation, AuthResponse, LoginCredentials } from "../types/auth";
 import { RootState } from "@/store";
 import { useRouter } from "next/navigation";
 import { appRoutes } from "@/routes";
+import { ErrorHandler } from "@/services/api";
 
 /**
  * Helper function to initialize authentication
  */
-function useAuthInit(dispatch: ReturnType<typeof useDispatch>) {
-  const [isLoading, setIsLoading] = useState(false);
+function useAuthInit(
+  dispatch: ReturnType<typeof useDispatch>,
+  t: (key: string) => string
+) {
+  const [isLoading, setIsLoading] = useState(true); // Start with true to show loading initially
   const [currentOperation, setCurrentOperation] = useState<AuthOperation>(
     AuthOperation.INIT
   );
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -35,29 +38,58 @@ function useAuthInit(dispatch: ReturnType<typeof useDispatch>) {
         setCurrentOperation(AuthOperation.INIT);
         setAuthError(null);
 
-        // Get user data from secure cookies via our service
-        const userData = await getUserData();
+        // Clean up any insecure user data cookies from previous versions
+        initializeAuthCleanup();
 
-        if (userData) {
-          // Update Redux state
-          dispatch(setUser(userData));
+        // First check if we have a token
+        const token = await getAuthToken();
+
+        if (token) {
+          // If we have a token, fetch user data from server
+          const userData = await fetchUserData();
+
+          if (userData) {
+            // Update Redux state with both token and user
+            dispatch(setToken(token));
+            dispatch(setUser(userData));
+          } else {
+            // Token exists but couldn't fetch user data - token might be invalid
+            console.warn(
+              "Token exists but user data fetch failed - clearing auth"
+            );
+          }
         }
       } catch (error) {
         console.error("Error initializing auth:", error);
-        setAuthError("Failed to retrieve authentication data");
+
+        // Use ErrorHandler for consistent error handling
+        const errorResponse = ErrorHandler.handle(error);
+
+        // Set specific error message based on error type
+        if (errorResponse.isNetworkError) {
+          setAuthError(t("networkError") || "Network connection error");
+        } else if (errorResponse.isAuthError) {
+          setAuthError(t("authInitFailed"));
+        } else {
+          setAuthError(t("authInitFailed"));
+        }
       } finally {
         setIsLoading(false);
         setCurrentOperation(AuthOperation.NONE);
+        setIsInitialized(true);
       }
     };
 
-    initAuth();
-  }, [dispatch]);
+    if (!isInitialized) {
+      initAuth();
+    }
+  }, [dispatch, isInitialized, t]);
 
   return {
     isLoading,
     currentOperation,
     authError,
+    isInitialized,
     setIsLoading,
     setCurrentOperation,
     setAuthError,
@@ -67,51 +99,78 @@ function useAuthInit(dispatch: ReturnType<typeof useDispatch>) {
 /**
  * Login handler function
  */
-function handleLogin(
-  credentials: LoginCredentials,
-  {
-    setIsLoading,
-    setCurrentOperation,
-    setAuthError,
-    dispatch,
-  }: AuthStateHandlers
-) {
-  return async () => {
-    try {
-      setIsLoading(true);
-      setCurrentOperation(AuthOperation.LOGIN);
-      setAuthError(null);
-
-      const response: AuthResponse = await loginService(credentials);
-
-      dispatch(setUser(response.user));
-      return response;
-    } catch (error) {
-      console.error("Login error:", error);
-      setAuthError(
-        "Login failed. Please check your credentials and try again."
-      );
-      throw error;
-    } finally {
-      setIsLoading(false);
-      setCurrentOperation(AuthOperation.NONE);
-    }
-  };
-}
-
 /**
- * Logout handler function
+ * Main authentication hook that provides all auth functionality
  */
-function handleLogout(
-  router: ReturnType<typeof useRouter>,
-  {
+export function useAuth() {
+  const dispatch = useDispatch();
+  const router = useRouter();
+  const t = useTranslations("auth");
+  const { user, isAuthenticated } = useSelector(
+    (state: RootState) => state.auth
+  );
+
+  // Use the init helper to handle authentication initialization
+  const {
+    isLoading,
+    currentOperation,
+    authError,
+    isInitialized,
     setIsLoading,
     setCurrentOperation,
     setAuthError,
-    dispatch,
-  }: AuthStateHandlers
-) {
-  return async () => {
+  } = useAuthInit(dispatch, t);
+
+  // Create the state handlers object wrapped in useMemo to prevent recreation on each render
+  // Create memoized login function
+  const login = useCallback(
+    async (credentials: LoginCredentials) => {
+      try {
+        setIsLoading(true);
+        setCurrentOperation(AuthOperation.LOGIN);
+        setAuthError(null);
+
+        const response: AuthResponse = await loginService(credentials);
+
+        // Use the user data returned from the login response instead of making another API call
+        // This avoids the timing issue where the cookie isn't immediately available
+        if (response.user) {
+          dispatch(setUser(response.user));
+        } else {
+          throw new Error("No user data returned from login");
+        }
+
+        return response;
+      } catch (error) {
+        console.error("Login error:", error);
+
+        // Use ErrorHandler for consistent error handling
+        const errorResponse = ErrorHandler.handle(error);
+
+        // Set specific error message based on error type
+        if (errorResponse.isNetworkError) {
+          setAuthError(t("networkError") || "Network connection error");
+        } else if (errorResponse.isAuthError) {
+          setAuthError(t("loginFailed"));
+        } else if (errorResponse.isValidationError) {
+          setAuthError(
+            t("validationFailed") || "Please check your credentials"
+          );
+        } else {
+          setAuthError(t("loginFailed"));
+        }
+
+        throw error;
+      } finally {
+        setIsLoading(false);
+        setCurrentOperation(AuthOperation.NONE);
+      }
+    },
+    [setIsLoading, setCurrentOperation, setAuthError, dispatch, t]
+  );
+
+  // Create memoized logout function
+  const logout = useCallback(async () => {
     try {
       setIsLoading(true);
       setCurrentOperation(AuthOperation.LOGOUT);
@@ -126,59 +185,23 @@ function handleLogout(
       router.push(appRoutes.HOME.path);
     } catch (error) {
       console.error("Logout error:", error);
-      setAuthError("Logout failed. Please try again.");
+
+      // Use ErrorHandler for consistent error handling
+      const errorResponse = ErrorHandler.handle(error);
+
+      // Set specific error message based on error type
+      if (errorResponse.isNetworkError) {
+        setAuthError(t("networkError") || "Network connection error");
+      } else {
+        setAuthError(t("logoutFailed"));
+      }
+
       throw error;
     } finally {
       setIsLoading(false);
       setCurrentOperation(AuthOperation.NONE);
     }
-  };
-}
-
-/**
- * Main authentication hook that provides all auth functionality
- */
-export function useAuth() {
-  const dispatch = useDispatch();
-  const router = useRouter();
-  const { user, isAuthenticated } = useSelector(
-    (state: RootState) => state.auth
-  );
-
-  // Use the init helper to handle authentication initialization
-  const {
-    isLoading,
-    currentOperation,
-    authError,
-    setIsLoading,
-    setCurrentOperation,
-    setAuthError,
-  } = useAuthInit(dispatch);
-
-  // Create the state handlers object wrapped in useMemo to prevent recreation on each render
-  const stateHandlers: AuthStateHandlers = useMemo(
-    () => ({
-      setIsLoading,
-      setCurrentOperation,
-      setAuthError,
-      dispatch,
-    }),
-    [setIsLoading, setCurrentOperation, setAuthError, dispatch]
-  );
-
-  // Create memoized login function
-  const login = useCallback(
-    (credentials: LoginCredentials) => {
-      return handleLogin(credentials, stateHandlers)();
-    },
-    [stateHandlers]
-  );
-
-  // Create memoized logout function
-  const logout = useCallback(
-    () => handleLogout(router, stateHandlers)(),
-    [router, stateHandlers]
-  );
+  }, [setIsLoading, setCurrentOperation, setAuthError, dispatch, router, t]);
 
   // Create memoized clearError function
   const clearError = useCallback(() => setAuthError(null), [setAuthError]);
@@ -190,6 +213,7 @@ export function useAuth() {
 
     // Loading state
     isLoading,
+    isInitialized,
     currentOperation,
 
     // Error state

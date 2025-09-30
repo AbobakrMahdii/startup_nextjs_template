@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { appRoutes } from "@/routes";
 
 export default function NotFound() {
   return (
@@ -9,7 +10,7 @@ export default function NotFound() {
         The page you are looking for does not exist.
       </p>
       <Link
-        href="/"
+        href={appRoutes.HOME.path}
         className="px-4 py-2 mt-6 text-white rounded-md bg-primary hover:bg-primary/90 transition-colors"
       >
         Return to Home
